@@ -15,6 +15,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y \
+    --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+    
 # UV settings for optimized builds
 ENV UV_SYSTEM_PYTHON=1 \
     UV_LINK_MODE=copy \
@@ -27,11 +31,16 @@ COPY pyproject.toml .
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu && \
     uv pip install -r pyproject.toml
-
-# Copy project source and install (non-editable for smaller image)
+    
+# Copy project source and install
 COPY wyoming_pocket_tts/ wyoming_pocket_tts/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --no-deps .
+
+# Temporary fix for tokenizers compatibility (PR #474)
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --no-deps --reinstall \
+    "pocket-tts @ git+https://github.com/kyutai-labs/pocket-tts.git@refs/pull/474/head"
 
 # Clean up development-only packages and files in a single layer. PyTorch's
 # torch.compiler.disable imports torch._dynamo, which requires sympy, networkx,
